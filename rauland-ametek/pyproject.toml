@@ -1,0 +1,14 @@
+[project]
+name = "capstone-emr-tools"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = ["pandas", "numpy", "matplotlib"]
+
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+py-modules = ["build_events"]
+# py-modules = ["build_events", "timeline_analytics"]

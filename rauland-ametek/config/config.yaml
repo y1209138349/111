@@ -1,0 +1,69 @@
+paths:
+  raw_root: "../shared/alott/physionet.org/files/alott/1.0.0/telemetry-data/"
+  processed_dir: "data/processed/02_batched_alarm_files"
+  events_file: "data/processed/01_events_file/events_filtered.parquet"
+  events_raw_dir: "../shared/alott/physionet.org/files/alott/1.0.0/emr-datasets/"
+
+collect_alarms:
+  out: "data/processed/02_batched_alarm_files/alarm_collapsed_nounity.parquet" # path to save the batches to
+  n: 750 # number of files in each batch
+  seed: 42
+
+batching:
+  alarm_prefix: "alarm_collapsed_nounity" # 
+  # could add batch size, shuffle seed, etc later
+
+modeling:
+  # Engine / model selector for the runner
+  engine: "xgb"   # "logit" or "xgb"
+  target: "had_phys_alarm"
+
+  data:
+         # By default, use modeling.target ("had_phys_alarm")
+      # target: "any_phys_alarm"  # uncomment only if you want a different label
+      # ID columns to exclude from predictors
+      id_cols:
+        - "aMRN"
+        - "aCSN"
+    
+      # Extra columns to exclude
+      exclude_cols:
+        - ["any_phys_alarm", "preall_min_CBC AND ELECTRONIC DIFF", "preall_max_CBC AND ELECTRONIC DIFF", "preall_median_CBC AND ELECTRONIC DIFF", "preall_std_CBC AND ELECTRONIC DIFF","preall_min_WEIGHT/SCALE", "preall_max_WEIGHT/SCALE", "preall_median_WEIGHT/SCALE", "preall_std_WEIGHT/SCALE","preall_min_HEIGHT", "preall_max_HEIGHT", "preall_median_HEIGHT", "preall_std_HEIGHT"]
+        # - ["any_phys_alarm", "preall_min_CBC AND ELECTRONIC DIFF", "preall_max_CBC AND ELECTRONIC DIFF", "preall_median_CBC AND ELECTRONIC DIFF", "preall_std_CBC AND ELECTRONIC DIFF"]
+        # - "any_phys_alarm"   # add here if present and not used as target
+        
+      # Keep predictors with at least this non-missing fraction
+      min_nonmissing_frac: 0.6
+  # Logistic Regression
+  results_file: "data/processed/results/lobo_results_1206_cbcediff_newldrec12.pkl"
+ 
+  # XGBoost-specific configuration
+  xgb:
+    # Separate results file for XGBoost LOBO results
+    results_file: "data/processed/results/xgb_lobo_results_1127.pkl"
+
+    # We reuse the same df_model_*.pkl feature batches that Yael's
+    # logistic regression pipeline generates.
+    features_source: "df_model_batches"
+
+    model:
+      xgb_params:
+        max_depth: 4
+        n_estimators: 300
+        learning_rate: 0.05
+        subsample: 0.8
+        colsample_bytree: 0.8
+        reg_lambda: 1.0
+        reg_alpha: 0.0
+        objective: "binary:logistic"
+        eval_metric: "aucpr"
+        tree_method: "hist"
+        n_jobs: 8
+        random_state: 42
+
+    train:
+      # Leave-one-batch-out CV, consistent with logistic pipeline
+      lobo_cv: true
+
+      # Probability threshold for hard labels
+      threshold: 0.5
